@@ -1,5 +1,44 @@
 from dataclasses import dataclass, field
 
+
+@dataclass(frozen=True)
+class EvidenceBlock:
+    evidence_id: str
+    repository: str
+    relative_path: str
+    start_line: int
+    end_line: int
+    content: str
+    source_hash: str
+    chunk_id: str
+    rank: int
+    score: float
+
+
+@dataclass(frozen=True)
+class ExcludedEvidence:
+    chunk_id: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class BuiltContext:
+    evidence: tuple[EvidenceBlock, ...]
+    text: str
+    evidence_tokens: int
+    input_tokens: int
+    context_window: int
+    max_output_tokens: int
+    safety_margin: int
+    excluded: tuple[ExcludedEvidence, ...]
+
+    @property
+    def remaining_tokens(self) -> int:
+        return(
+            self.context_window - self.input_tokens - self.max_output_tokens - self.safety_margin
+        )
+
+
 @dataclass(frozen=True)
 class FileMetadata:
     repository: str
