@@ -84,16 +84,12 @@ def _expected_prefix(source: str, result: SearchResult) -> str:
     return prefix
 
 
-def _verify_source(
-    result: SearchResult,
-    root: Path,
-    repository: str,
-    sources: dict[str, str],
-) -> EvidenceBlock:
-    metadata = result.metadata
-    if metadata.repository != repository:
-        raise ValueError("repository_mismatch")
-    raw_path = metadata.relative_path
+def _resolve_source_path(root: Path, raw_path: str) -> Path:
+    """Resolve a canonical repository-relative path inside a resolved root.
+
+    Shared with citation validation so both layers accept the same paths.
+    Filesystem errors propagate; unsafe paths raise ValueError("unsafe_path").
+    """
     path = PurePosixPath(raw_path)
     if (
         not raw_path
@@ -106,10 +102,24 @@ def _verify_source(
         or raw_path == "."
     ):
         raise ValueError("unsafe_path")
+    resolved = (root / raw_path).resolve()
+    if not resolved.is_relative_to(root):
+        raise ValueError("unsafe_path")
+    return resolved
+
+
+def _verify_source(
+    result: SearchResult,
+    root: Path,
+    repository: str,
+    sources: dict[str, str],
+) -> EvidenceBlock:
+    metadata = result.metadata
+    if metadata.repository != repository:
+        raise ValueError("repository_mismatch")
+    raw_path = metadata.relative_path
     try:
-        resolved = (root / raw_path).resolve()
-        if not resolved.is_relative_to(root):
-            raise ValueError("unsafe_path")
+        resolved = _resolve_source_path(root, raw_path)
         if raw_path not in sources:
             sources[raw_path] = resolved.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:

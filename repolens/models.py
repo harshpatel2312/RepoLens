@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,90 @@ class BuiltContext:
     def remaining_tokens(self) -> int:
         return(
             self.context_window - self.input_tokens - self.max_output_tokens - self.safety_margin
+        )
+
+
+CitationErrorCode = Literal[
+    # Claims and references
+    "no_claims",
+    "blank_claim",
+    "missing_references",
+    "empty_evidence_id",
+    "unknown_evidence_id",
+    "incomplete_line_range",
+    "invalid_line_number",
+    "invalid_line_range",
+    "range_outside_evidence",
+    # Supplied context
+    "duplicate_evidence_id",
+    "context_text_mismatch",
+    # Referenced evidence and its current source
+    "repository_mismatch",
+    "unsafe_path",
+    "unrenderable_path",
+    "invalid_evidence_range",
+    "evidence_line_count_mismatch",
+    "source_hash_mismatch",
+    "source_missing",
+    "source_unreadable",
+    "stale_source",
+]
+
+
+@dataclass(frozen=True)
+class EvidenceReference:
+    """Cite a whole evidence block, or an inclusive line range within it."""
+
+    evidence_id: str
+    start_line: int | None = None
+    end_line: int | None = None
+
+
+@dataclass(frozen=True)
+class Claim:
+    text: str
+    references: tuple[EvidenceReference, ...]
+
+
+@dataclass(frozen=True)
+class ResolvedCitation:
+    repository: str
+    relative_path: str
+    start_line: int
+    end_line: int
+    evidence_id: str
+
+
+@dataclass(frozen=True)
+class ResolvedClaim:
+    text: str
+    citations: tuple[ResolvedCitation, ...]
+
+
+@dataclass(frozen=True)
+class CitationError:
+    """Indexes are zero-based; claim_index is None for context-wide errors."""
+
+    code: CitationErrorCode
+    message: str
+    claim_index: int | None = None
+    reference_index: int | None = None
+    evidence_id: str | None = None
+
+
+@dataclass(frozen=True)
+class CitationValidation:
+    """All claims resolved, or no claims plus every error that was found."""
+
+    claims: tuple[ResolvedClaim, ...]
+    errors: tuple[CitationError, ...]
+
+    @property
+    def is_valid(self) -> bool:
+        return (
+            not self.errors
+            and bool(self.claims)
+            and all(claim.text.strip() and claim.citations for claim in self.claims)
         )
 
 
